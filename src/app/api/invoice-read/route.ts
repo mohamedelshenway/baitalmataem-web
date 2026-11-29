@@ -22,20 +22,37 @@ export async function GET(req: Request) {
 }
 
 type Mine = { name: string; qty: number; unit: string };
+type Item = { code: string; name: string; unit: string; pack?: number | null };
 
 export async function POST(req: Request) {
   const fail = (m: string, s = 400) => NextResponse.json({ ok: false, error: m }, { status: s, headers: CORS });
   try {
-    const b = await req.json() as { token?: string; image?: string; mine?: Mine[]; suppliers?: string[] };
+    const b = await req.json() as { token?: string; image?: string; mine?: Mine[]; items?: Item[]; suppliers?: string[] };
     if (!b.token || !/^[0-9a-f-]{36}$/i.test(b.token)) return fail("انتهت الجلسة", 401);
     if (!b.image || !/^data:image\/jpeg;base64,/.test(b.image) || b.image.length > 4_000_000) return fail("صورة الفاتورة مش واضحة");
     // verify the kitchen session
     const v = await fetch(`${SB}/rest/v1/rpc/lc_item_packs`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_token: b.token }) });
     if (!v.ok) return fail("انتهت الجلسة، ادخل تاني", 401);
 
+    let prompt: string;
+    if (!b.mine || !b.mine.length) {
+      const items = (b.items || []).slice(0, 500).map(i => `${i.code} | ${i.name} | ${i.unit}${i.pack ? ` | الكرتونة=${i.pack}` : ""}`).join("\n");
+      const sups0 = (b.suppliers || []).slice(0, 200).join("، ");
+      prompt = `دي صورة فاتورة مورد لمطعم في السعودية. اقرأها بدقة ورجّع JSON بس بالشكل ده:
+{"supplier":"اسم المورد","supplier_match":"اسم من قائمة الموردين لو هو نفسه وإلا null","invoice_no":"رقم الفاتورة أو null","pay":"كاش أو آجل أو null","net":الإجمالي قبل الضريبة أو null,"gross":الإجمالي بعد الضريبة أو null,
+"lines":[{"text":"اسم الصنف زي ما هو مكتوب","code":"كود الصنف المطابق من قائمة الأصناف أو null","inv_qty":الكمية على الفاتورة,"inv_unit":"وحدة الفاتورة","qty":الكمية بوحدة الصنف في القائمة أو null لو التحويل مش معروف,"unit_price":سعر وحدة الصنف في القائمة بدون ضريبة أو null,"line_total":إجمالي السطر بدون ضريبة,"confidence":"high أو low"}]}
+قواعد:
+- طابق الصنف حتى لو الاسم مكتوب بشكل مختلف أو مختصر، لكن لو مش متأكد خلي code=null.
+- الأسعار بدون ضريبة؛ لو السعر شامل الضريبة اقسم على 1.15.
+- لو الفاتورة بالكرتون/العلبة ووحدة الصنف كجم: qty = العدد × الوزن لو الوزن مكتوب أو معروف من القائمة، وإلا qty=null.
+- ماتخمنش أرقام مش موجودة. الأرقام إنجليزي بدون فواصل.
+قائمة الموردين: ${sups0 || "مفيش"}
+قائمة الأصناف (كود | اسم | وحدة):
+${items}`;
+    } else {
     const mine = (b.mine || []).slice(0, 60).map((m, i) => `${i} | ${String(m.name).slice(0, 80)} | ${m.qty} ${m.unit}`).join("\n");
     const sups = (b.suppliers || []).slice(0, 200).join("، ");
-    const prompt = `دي صورة فاتورة مورد لمطعم في السعودية، والمطبخ استلم البضاعة وسجّل الأصناف والكميات اللي وصلت فعلًا (تحت).
+      prompt = `دي صورة فاتورة مورد لمطعم في السعودية، والمطبخ استلم البضاعة وسجّل الأصناف والكميات اللي وصلت فعلًا (تحت).
 اقرأ الفاتورة بدقة، وطابق كل صنف من أصناف المطبخ مع سطره في الفاتورة حتى لو الاسم مكتوب بشكل مختلف (مثلا «صدور دجاج» = «فيليه صدر»، «دجاج» = «فراخ»).
 رجّع JSON بس، بالشكل ده:
 {"supplier":"اسم المورد زي ما هو على الفاتورة","supplier_match":"اسم من قائمة الموردين لو هو نفسه وإلا null","invoice_no":"رقم الفاتورة أو null","date":"YYYY-MM-DD أو null","pay":"كاش أو آجل أو null","net":الإجمالي قبل الضريبة أو null,"vat":الضريبة أو null,"gross":الإجمالي بعد الضريبة أو null,
@@ -49,6 +66,7 @@ export async function POST(req: Request) {
 قائمة الموردين: ${sups || "مفيش"}
 استلام المطبخ (رقم | الصنف | الكمية):
 ${mine}`;
+    }
 
     const key = process.env.AI_GATEWAY_API_KEY || req.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
     if (!key) return fail("قراءة الفواتير مش متفعلة على السيرفر", 500);

@@ -689,43 +689,73 @@ function recvReview(rows,extra,onOk){const m=document.createElement('div');m.cla
   document.body.appendChild(m);m.querySelector('#no').onclick=()=>m.remove();m.querySelector('#ok').onclick=()=>{m.remove();onOk()}}
 function receive(){
   const sup=S.b.suppliers;T('lc_item_packs',{}).then(x=>S.packs=x||{}).catch(()=>{});
-  $('#app').innerHTML=`${head('استلام بضاعة','انت سجّل اللي استلمته، والباقي السيستم بيقراه من الفاتورة')}
+  $('#app').innerHTML=`${head('استلام بضاعة','صوّر الفاتورة والبضاعة، والسيستم بيقرا الأصناف والكميات والأسعار')}
+  ${isMgr()?'<div id="drafts"></div>':''}
   <div class="card"><label>1. صورة الفاتورة وهي ممضية (إجباري)</label><div class="row" style="align-items:center"><div id="invph" class="muted" style="flex:1">لسه متصورتش</div><button class="btn sm" id="invcam" style="flex:0 0 auto;margin:0">📷 صوّر الفاتورة</button></div>
-  <p class="muted" style="margin:4px 0 0">صوّرها كاملة وقريبة وواضحة. المورد ورقم الفاتورة والأسعار بتتقري منها لوحدها.</p>
+  <p class="muted" style="margin:4px 0 0">صوّرها كاملة وقريبة وواضحة.</p>
   <label>2. الدفع</label><div class="seg" id="pay"><button data-p="آجل">آجل</button><button data-p="كاش">دفعت كاش</button></div>
-  <label style="margin-top:12px">3. الأصناف اللي استلمتها فعلًا</label><div id="lines">${recvList()}</div><button class="btn sec" onclick="recvAdd()">+ ضيف صنف استلمته</button>
-  <label>4. صورة البضاعة أو الكراتين (إجباري)</label><div class="row" style="align-items:center"><div id="gph" class="muted" style="flex:1">لسه متصورتش</div><button class="btn sm sec" id="gcam" style="flex:0 0 auto;margin:0">📷 صوّر البضاعة</button></div>
-  <details style="margin-top:10px"><summary class="muted">المورد ورقم الفاتورة (اختياري، السيستم بيقراهم)</summary>
+  <label style="margin-top:12px">3. صورة البضاعة أو الكراتين (إجباري)</label><div class="row" style="align-items:center"><div id="gph" class="muted" style="flex:1">لسه متصورتش</div><button class="btn sm sec" id="gcam" style="flex:0 0 auto;margin:0">📷 صوّر البضاعة</button></div>
+  <details style="margin-top:12px"><summary class="muted">ضيف أصناف بإيدك (اختياري)</summary><div id="lines">${recvList()}</div><button class="btn sec" onclick="recvAdd()">+ ضيف صنف استلمته</button></details>
+  <details style="margin-top:6px"><summary class="muted">المورد ورقم الفاتورة (اختياري)</summary>
   <select id="sp"><option value="">السيستم يقراه من الفاتورة</option>${sup.map(x=>`<option>${esc(x)}</option>`).join('')}<option value="__new">+ مورد جديد</option></select>
   <input id="spn" placeholder="اسم المورد الجديد" style="display:none;margin-top:8px"><input id="inv" placeholder="رقم الفاتورة" inputmode="numeric" style="margin-top:8px"></details>
   <label for="nt">ملاحظة (اختياري)</label><input id="nt"><button class="btn" id="sv">حفظ الاستلام</button><div id="ai"></div></div>`;
+  if(isMgr())recvDrafts();
   $('#sp').onchange=()=>{$('#spn').style.display=$('#sp').value==='__new'?'block':'none'};
   let invPhoto=null,invHi=null,goods=null,pay='';
   $('#invcam').onclick=async()=>{const img=await snapCam('صوّر الفاتورة كاملة وهي ممضية، قريب وواضحة','فاتورة استلام',null,true);if(img){invPhoto=img;invHi=S.hiImg||img;$('#invph').innerHTML=thumb(img,64);$('#invcam').textContent='📷 إعادة التصوير'}};
   $('#gcam').onclick=async()=>{const img=await snapCam('صوّر البضاعة أو الكراتين كلها','استلام · بضاعة');if(img){goods=img;$('#gph').innerHTML=thumb(img,64);$('#gcam').textContent='📷 إعادة التصوير'}};
   $('#pay').onclick=e=>{const b=e.target.closest('button');if(!b)return;pay=b.dataset.p;$('#pay').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+  const supOf=d=>{let s=$('#sp').value==='__new'?$('#spn').value.trim():$('#sp').value;if(!s)s=(d.supplier_match&&sup.includes(d.supplier_match))?d.supplier_match:(d.supplier||'');return s};
+  const draft=async why=>{await T('lc_receive_draft',{p_pay:pay,p_invoice_photo:invPhoto,p_goods_photo:goods,p_note:[$('#nt').value,why].filter(Boolean).join(' · ')||null});
+    S.lines=[];toast('الفاتورة اتحفظت ✓ والأصناف هتتكمل من الإدارة');go('')};
+  const saveLines=async(d,lines,notes)=>{const s=supOf(d);if(!s)return draft('ماقدرتش أقرا اسم المورد');const invNo=$('#inv').value.trim()||d.invoice_no||null;
+    const nt=[$('#nt').value,...notes].filter(Boolean).join(' · ')||null;
+    await T('lc_receive_v2',{p_supplier:s,p_invoice:invNo,p_pay:pay,p_lines:lines,p_invoice_photo:invPhoto,p_note:nt});
+    S.lines=[];await boot();toast(`الاستلام اتسجل ✓ ${s}${invNo?' · فاتورة '+invNo:''}`);go('')};
+  const call=async body=>{const r=await fetch('/api/invoice-read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:S.token,image:invHi,suppliers:sup,...body})});const j=await r.json();if(!j.ok)throw new Error(j.error||'ماقدرتش أقرا الفاتورة');return j.data||{}};
   $('#sv').onclick=()=>act($('#sv'),async()=>{
-    if(!invPhoto)throw new Error('صوّر الفاتورة الأول');if(!pay)throw new Error('اختار آجل ولا دفعت كاش');if(!S.lines.length)throw new Error('ضيف الأصناف اللي استلمتها');if(!goods)throw new Error('صوّر البضاعة أو الكراتين');
+    if(!invPhoto)throw new Error('صوّر الفاتورة الأول');if(!pay)throw new Error('اختار آجل ولا دفعت كاش');if(!goods)throw new Error('صوّر البضاعة أو الكراتين');
     $('#ai').innerHTML='<div class="alert">⏳ بقرا الفاتورة… ثواني</div>';
-    let d={};try{const r=await fetch('/api/invoice-read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:S.token,image:invHi,suppliers:sup,mine:S.lines.map(l=>({name:item(l.code).name,qty:l.qty,unit:item(l.code).unit}))})});
-      const j=await r.json();if(!j.ok)throw new Error(j.error);d=j.data||{}}catch(e){d={_err:e.message||'ماقدرتش أقرا الفاتورة'}}
-    $('#ai').innerHTML='';
-    let s=$('#sp').value==='__new'?$('#spn').value.trim():$('#sp').value;if(!s)s=(d.supplier_match&&sup.includes(d.supplier_match))?d.supplier_match:(d.supplier||'');
-    if(!s)throw new Error('ماقدرتش أقرا اسم المورد من الفاتورة. اختاره من «المورد ورقم الفاتورة» أو صوّر الفاتورة أوضح');
-    const invNo=$('#inv').value.trim()||d.invoice_no||null;const M=d.mine||[];const diffs=[],notes=[];
-    const lines=S.lines.map((l,k)=>{const i=item(l.code),x=M.find(y=>+y.i===k)||{};let p=x.unit_price!=null&&+x.unit_price>=0?+x.unit_price:null;
-      if(!x.found)diffs.push(`${esc(i.name)}: مش لاقيه على الفاتورة`);
-      else if(x.inv_qty!=null&&Math.abs(+x.inv_qty-l.qty)>Math.max(0.05*l.qty,0.2))diffs.push(`${esc(i.name)}: استلمت <b class="num">${n2(l.qty)}</b> والفاتورة <b class="num">${n2(x.inv_qty)}</b> ${esc(i.unit)}`);
-      if(p==null){p=+(i.last??i.price??0)||0;notes.push(`سعر ${i.name} مش من الفاتورة`)}
-      const o={code:l.code,qty:l.qty,price:+p.toFixed(4),photo:goods};if(l.pack){o.pack=l.pack;o.cartons=l.cartons}return o});
-    const extra=d.extra||[];
-    const save=async()=>{const nt=[$('#nt').value,d._err?'الفاتورة ماتقرتش أوتوماتيك':'',...diffs.map(x=>x.replace(/<[^>]+>/g,'')),...extra.map(x=>'على الفاتورة ومش مستلم: '+(x.text||'')),...notes].filter(Boolean).join(' · ')||null;
-      const r=await T('lc_receive_v2',{p_supplier:s,p_invoice:invNo,p_pay:pay,p_lines:lines,p_invoice_photo:invPhoto,p_note:nt});
-      await boot();toast(`الاستلام اتسجل ✓ ${s}${invNo?' · فاتورة '+invNo:''}`);go('')};
-    if(d._err){recvReview([`ماقدرتش أقرا الفاتورة (${esc(d._err)}). هتتسجل بالكميات بس، والإدارة هتكمل الأسعار`],[],()=>act(null,save));return}
-    if(diffs.length||extra.length){recvReview(diffs,extra,()=>act(null,save));return}
-    await save()});
+    if(S.lines.length){ // kitchen entered items: price them from the invoice
+      let d={};try{d=await call({mine:S.lines.map(l=>({name:item(l.code).name,qty:l.qty,unit:item(l.code).unit}))})}catch(e){d={_err:e.message}}
+      $('#ai').innerHTML='';const M=d.mine||[],notes=[];
+      const lines=S.lines.map((l,k)=>{const i=item(l.code),x=M.find(y=>+y.i===k)||{};let p=x.unit_price!=null&&+x.unit_price>=0?+x.unit_price:null;
+        if(x.inv_qty!=null&&Math.abs(+x.inv_qty-l.qty)>Math.max(0.05*l.qty,0.2))notes.push(`${i.name}: استلم ${n2(l.qty)} والفاتورة ${n2(x.inv_qty)}`);
+        if(p==null){p=+(i.last??i.price??0)||0;notes.push(`سعر ${i.name} مش من الفاتورة`)}
+        const o={code:l.code,qty:l.qty,price:+p.toFixed(4),photo:goods};if(l.pack){o.pack=l.pack;o.cartons=l.cartons}return o});
+      if(d._err)notes.unshift('الفاتورة ماتقرتش أوتوماتيك');
+      if(d._err&&!$('#sp').value)return draft('الفاتورة ماتقرتش أوتوماتيك · '+S.lines.map(l=>`${item(l.code).name} ${n2(l.qty)} ${item(l.code).unit}`).join('، '));
+      return saveLines(d,lines,notes)}
+    // nothing entered: read everything from the invoice
+    let d;try{d=await call({items:S.b.items.filter(x=>x.kind!=='prep').map(x=>({code:x.code,name:x.name,unit:x.unit,pack:(S.packs||{})[x.code]||null}))})}
+    catch(e){$('#ai').innerHTML='';return draft('الفاتورة ماتقرتش أوتوماتيك ('+e.message+')')}
+    $('#ai').innerHTML='';const ok=[],need=[];
+    (d.lines||[]).forEach(x=>{const it=x.code&&S.b.items.find(y=>y.code===x.code);const q=+x.qty;
+      const p=x.unit_price!=null?+x.unit_price:(x.line_total!=null&&q>0?+x.line_total/q:null);
+      if(it&&q>0&&p!=null&&p>=0&&x.confidence!=='low')ok.push({code:it.code,qty:+q.toFixed(3),price:+p.toFixed(4),photo:goods});else need.push(x)});
+    if(!ok.length&&!need.length)return draft('مالقيتش أصناف على الفاتورة');
+    if(!need.length)return saveLines(d,ok,[]);
+    recvNeed(need,ok,goods,(more,notes)=>act(null,()=>saveLines(d,ok.concat(more),notes)))});
 }
+function recvNeed(need,ok,goods,done){const m=document.createElement('div');m.className='modal';const res=need.map(()=>null);
+  const draw=()=>{m.innerHTML=`<div class="sheet"><h2 style="margin:0 0 4px">محتاج منك الأصناف دي بس</h2><div class="muted">السيستم قرا ${ok.length} صنف لوحده. الأصناف دي مش واضحة على الفاتورة: اختار الصنف واكتب الكمية اللي استلمتها، أو اتخطاه.</div>
+    ${need.map((x,k)=>`<div class="li"><div class="t"><b>${esc(x.text||'صنف')}</b><small>على الفاتورة: ${x.inv_qty!=null?n2(x.inv_qty):'—'} ${esc(x.inv_unit||'')}${res[k]?` · <b>${res[k].skip?'اتخطى':esc(item(res[k].code).name)+' '+n2(res[k].qty)+' '+esc(item(res[k].code).unit)}</b>`:''}</small></div>
+      <button class="btn sm" data-k="${k}" data-a="pick" style="margin:0 4px 0 0">${res[k]&&!res[k].skip?'تعديل':'اختار'}</button><button class="btn sm sec" data-k="${k}" data-a="skip" style="margin:0">تخطي</button></div>`).join('')}
+    <button class="btn" id="ok">احفظ الاستلام</button><button class="btn sec" id="no">رجوع</button></div>`;
+    m.querySelector('#no').onclick=()=>m.remove();
+    m.querySelector('#ok').onclick=()=>{if(res.some(r=>!r))return toast('اختار أو اتخطى كل صنف',true);const more=[],notes=[];
+      res.forEach((r,k)=>{const x=need[k];if(r.skip){notes.push('اتخطى: '+(x.text||''));return}const i=item(r.code);
+        let p=x.unit_price!=null?+x.unit_price:(x.line_total!=null?+x.line_total/r.qty:null);if(p==null||!(p>=0)){p=+(i.last??i.price??0)||0;notes.push(`سعر ${i.name} مش من الفاتورة`)}
+        const o={code:r.code,qty:r.qty,price:+p.toFixed(4),photo:goods};if(r.pack){o.pack=r.pack;o.cartons=r.cartons}more.push(o)});
+      m.remove();done(more,notes)};
+    m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const k=+b.dataset.k;if(b.dataset.a==='skip'){res[k]={skip:true};draw();return}
+      pickItem(i=>recvQty(i,null,r=>{res[k]=r;draw()}),x=>x.kind!=='prep',true)})};
+  draw();document.body.appendChild(m)}
+async function recvDrafts(){try{const L=await T('lc_drafts',{});if(!L.length)return;
+  $('#drafts').innerHTML=`<div class="card"><b>فواتير مستنية تكملة (${L.length})</b><div class="muted">اتحفظت من غير أصناف لأن الفاتورة ماتقرتش أوتوماتيك.</div>${L.map(d=>`<div class="li"><div class="t"><b>${esc(d.at)} · ${esc(d.by||'')} · ${esc(d.pay||'')}</b><small>${esc(d.note||'')}</small></div><button class="btn sm sec" style="margin:0 4px 0 0" onclick="draftPhoto(${d.id},'invoice')">الفاتورة</button><button class="btn sm sec" style="margin:0 4px 0 0" onclick="draftPhoto(${d.id},'goods')">البضاعة</button><button class="btn sm" style="margin:0" onclick="draftDone(${d.id})">اتسجلت</button></div>`).join('')}</div>`}catch(e){}}
+async function draftPhoto(id,k){const p=await T('lc_draft_photo',{p_id:id,p_kind:k});if(!p)return toast('مفيش صورة',true);const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="sheet"><img src="${p}" style="width:100%;border-radius:10px"><button class="btn sec" id="no">قفل</button></div>`;m.querySelector('#no').onclick=()=>m.remove();document.body.appendChild(m)}
+async function draftDone(id){await act(null,async()=>{await T('lc_draft_close',{p_id:id});toast('تمام ✓');recvDrafts()})}
 
 
 // ---------- waste ----------
