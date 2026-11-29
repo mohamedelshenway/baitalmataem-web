@@ -662,17 +662,21 @@ function recvList(){return S.lines.map((l,k)=>{const i=item(l.code);return `<div
 function recvQty(i,l,done){const m=document.createElement('div');m.className='modal';const pk=l&&l.pack||(S.packs||{})[i.code]||'';
   m.innerHTML=`<div class="sheet"><h2 style="margin:0 0 4px">${esc(i.name)}</h2><div class="muted">اكتب اللي استلمته فعلًا</div>
   <div class="seg" id="mode" style="margin-top:10px"><button class="${l&&l.cartons?'':'on'}" data-m="w">⚖️ بالوزن / العدد</button><button class="${l&&l.cartons?'on':''}" data-m="c">📦 بالكرتونة</button></div>
-  <div id="wbox"><label for="lq">الكمية (${esc(i.unit)})</label><input id="lq" type="number" inputmode="decimal" step="any" value="${l&&!l.cartons?l.qty:''}"></div>
+  <div id="wbox">${i.unit==='كجم'?`<div class="seg" id="gu" style="margin-top:8px"><button class="on" data-u="kg">كيلو</button><button data-u="g">جرام</button></div>`:''}<label for="lq" id="lql">الكمية (${esc(i.unit)})</label><input id="lq" type="number" inputmode="decimal" step="any" value="${l&&!l.cartons?l.qty:''}"><div id="lqh" class="muted" style="margin-top:4px">${i.unit==='كجم'?'من 100 جرام لحد 1000 كيلو':''}</div></div>
   <div id="cbox" style="display:none"><div class="row"><div><label for="cn">عدد الكراتين</label><input id="cn" type="number" inputmode="decimal" step="any" value="${l&&l.cartons||''}"></div>
   <div><label for="cp">الكرتونة فيها كام ${esc(i.unit)}</label><input id="cp" type="number" inputmode="decimal" step="any" value="${pk}"></div></div><div id="cc" class="muted" style="margin-top:6px"></div></div>
   <button class="btn" id="ok">تمام</button><button class="btn sec" id="no">إلغاء</button></div>`;
   document.body.appendChild(m);const q=x=>m.querySelector(x);let mode=l&&l.cartons?'c':'w';
   const sw=()=>{q('#cbox').style.display=mode==='c'?'':'none';q('#wbox').style.display=mode==='c'?'none':''};sw();
   q('#mode').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;q('#mode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));sw()};
+  let gu='kg';if(q('#gu'))q('#gu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=+q('#lq').value;
+    if(b.dataset.u!==gu&&v>0)q('#lq').value=b.dataset.u==='g'?+(v*1000).toFixed(1):+(v/1000).toFixed(3);
+    gu=b.dataset.u;q('#gu').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));q('#lql').textContent=gu==='g'?'الكمية (جرام)':'الكمية (كجم)'};
   const cc=()=>{const a=+q('#cn').value,b=+q('#cp').value;q('#cc').innerHTML=a>0&&b>0?`هيتسجل: <b class="num">${n2(a*b)}</b> ${esc(i.unit)}`:''};q('#cn').oninput=cc;q('#cp').oninput=cc;cc();
   q('#no').onclick=()=>m.remove();
   q('#ok').onclick=()=>{let r;if(mode==='c'){const a=+q('#cn').value,b=+q('#cp').value;if(!(a>0))return toast('اكتب عدد الكراتين',true);if(!(b>0))return toast('اكتب الكرتونة فيها كام '+i.unit,true);r={code:i.code,qty:+(a*b).toFixed(3),cartons:a,pack:b};(S.packs=S.packs||{})[i.code]=b}
-    else{const v=+q('#lq').value;if(!(v>0))return toast('اكتب الكمية',true);r={code:i.code,qty:v}}m.remove();done(r)};
+    else{let v=+q('#lq').value;if(!(v>0))return toast('اكتب الكمية',true);if(gu==='g')v=+(v/1000).toFixed(3);
+      if(i.unit==='كجم'&&(v<0.1||v>1000))return toast('الكمية لازم تكون من 100 جرام لحد 1000 كيلو',true);r={code:i.code,qty:v}}m.remove();done(r)};
   setTimeout(()=>(mode==='c'?q('#cn'):q('#lq')).focus(),50)}
 function recvAdd(){pickItem(i=>recvQty(i,null,r=>{S.lines.push(r);$('#lines').innerHTML=recvList()}),x=>x.kind!=='prep',true)}
 function recvEdit(k){const l=S.lines[k];recvQty(item(l.code),l,r=>{S.lines[k]=r;$('#lines').innerHTML=recvList()})}
