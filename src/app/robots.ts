@@ -17,7 +17,7 @@ const AI_CRAWLERS = [
   "Bingbot",
 ];
 
-const DISALLOW = ["/*/admin", "/*/dashboard", "/*/marketplace/new", "/*/thank-you", "/api/", "/kitchen"];
+const DISALLOW = ["/*/admin", "/*/dashboard", "/*/marketplace/new", "/*/thank-you", "/api/", "/kitchen", "/samona"];
 
 export default function robots(): MetadataRoute.Robots {
   return {
