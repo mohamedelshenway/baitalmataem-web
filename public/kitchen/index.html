@@ -205,7 +205,7 @@ async function route(){
   const last=noAtt?{kind:'دخول'}:S.att[S.att.length-1];
   if(!last||last.kind!=='دخول'){if(h!=='')go('');return checkScreen('دخول')}
   if(!canGo(h)){go('');return}
-  const map={outs:issuedScreen,'':home,issue,receive,waste,yieldv:yieldScreen,prep:make,count,req:requests,items:itemsMgr,menu:menuMgr,stock,sales,cash,report,admin,log:audit,att:attendance,invs:invoices,stats:analytics,subs,fb:feedback,mynote:myNote,voice:voiceInbox,po:poList,sup:suppliersMgr,supd:supplierDetail,hr:hrList,hrp:hrPage,sopen:shiftOpen,sclose:shiftClose,route:routeScreen,clean:cleanScreen,mynotes:myNotesScreen,viol:violScreen,myviol:myViolScreen};
+  const map={exp:expScreen,outs:issuedScreen,'':home,issue,receive,waste,yieldv:yieldScreen,prep:make,count,req:requests,items:itemsMgr,menu:menuMgr,stock,sales,cash,report,admin,log:audit,att:attendance,invs:invoices,stats:analytics,subs,fb:feedback,mynote:myNote,voice:voiceInbox,po:poList,sup:suppliersMgr,supd:supplierDetail,hr:hrList,hrp:hrPage,sopen:shiftOpen,sclose:shiftClose,route:routeScreen,clean:cleanScreen,mynotes:myNotesScreen,viol:violScreen,myviol:myViolScreen};
   (map[h]||home)();
   if((h===''||!map[h])&&!isOwner())T('lc_my_violations_new').then(n=>{const el=document.getElementById('myViolA');if(el&&n>0)el.innerHTML=`<div class="alert bad" onclick="go('myviol')"><b>عليك ${n} مخالفة جديدة</b><br>اضغط تشوف التفاصيل والجزاء ←</div>`}).catch(()=>{});
   if((h===''||!map[h])&&(isOwner()||S.b.me.role==='manager'))T('lc_policy_report').then(R=>{const n=R.filter(x=>!x.accepted_at);const el=document.getElementById('rulesAck');if(el&&R.length)el.innerHTML=n.length?`<div class="alert"><b>جدول المخالفات: ${R.length-n.length} من ${R.length} وافقوا</b><br>لسه ماوافقوش: ${n.map(x=>esc(x.name)).join(' · ')}</div>`:`<div class="alert" style="background:#e5f4e4"><b>جدول المخالفات: كل الموظفين وافقوا ✓</b></div>`}).catch(()=>{});
@@ -258,15 +258,15 @@ function lowItems(){return S.b.items.filter(i=>(i.min!=null&&i.qty<=i.min)||(i.u
 // ---------- permissions ----------
 const KITCHEN=[['receive','📦','استلام','فاتورة المورد'],['prep','🍲','تحضير','صوص أو تتبيلة'],['issue','🥩','المستخدم اليومي','اللي اشتغلت بيه'],['waste','🗑️','هدر','بالكمية والسبب'],['count','📋','جرد','آخر الوردية'],['req','🛒','نواقص','اطلب اللي ناقص'],['yieldv','⚖️','اختبار فاقد','أوزان قبل وبعد']];
 const CASHIER=[['shift','💵','فتح وتقفيل الوردية','الدرج والمبيعات']];
-const MGMT=[['subs','🥗','الاشتراكات','تسليم اليوم والتجديد'],['viol','⚠️','المخالفات','تسجيل ومتابعة الجزاءات'],['sales','💰','مبيعات الوردية','آخر اليوم'],['stock','🏬','البضاعة الموجودة','عندي كام وناقص إيه'],['cash','🧾','الخزنة','كاش ومورّدين'],['invs','📦','البضاعة المستلمة','الفاتورة وصورة الكراتين'],['outs','📤','البضاعة المنصرفة','اللي اتصرف للمطبخ والهدر'],['report','📊','تقرير آخر اليوم','الربح وفين العجز'],['menu','🍽️','المنيو ومبيعات الأصناف','ملف فودكس وتكلفة الطبق'],['items','🧾','الأصناف والريسبي','الأسعار والفاقد'],['stats','📈','التحليلات','أرقام ورسوم'],['att','📸','الحضور','صور الدخول والانصراف'],['log','🕓','السجل','كل حركة باسم صاحبها'],['po','🛒','أوامر الشراء','بتتعمل لوحدها قبل ما الحاجة تخلص'],['sup','🚚','الموردين','الفواتير والمطابقة والحسابات'],['admin','⚙️','الإعدادات','فروع ومواعيد ومصاريف']];
+const MGMT=[['subs','🥗','الاشتراكات','تسليم اليوم والتجديد'],['viol','⚠️','المخالفات','تسجيل ومتابعة الجزاءات'],['sales','💰','مبيعات الوردية','آخر اليوم'],['stock','🏬','البضاعة الموجودة','عندي كام وناقص إيه'],['cash','🧾','الخزنة','كاش ومورّدين'],['invs','📦','البضاعة المستلمة','الفاتورة وصورة الكراتين'],['outs','📤','البضاعة المنصرفة','اللي اتصرف للمطبخ والهدر'],['exp','🧾','المصاريف','فاتورة كل مصروف بصورتها'],['report','📊','تقرير آخر اليوم','الربح وفين العجز'],['menu','🍽️','المنيو ومبيعات الأصناف','ملف فودكس وتكلفة الطبق'],['items','🧾','الأصناف والريسبي','الأسعار والفاقد'],['stats','📈','التحليلات','أرقام ورسوم'],['att','📸','الحضور','صور الدخول والانصراف'],['log','🕓','السجل','كل حركة باسم صاحبها'],['po','🛒','أوامر الشراء','بتتعمل لوحدها قبل ما الحاجة تخلص'],['sup','🚚','الموردين','الفواتير والمطابقة والحسابات'],['admin','⚙️','الإعدادات','فروع ومواعيد ومصاريف']];
 const SUPPLY=[['supply','📸','بوابة المورد','يرفع فواتيره ويشوف حسابه']];
 const isOwner=()=>S.b&&S.b.me.role==='owner';
 const isRO=()=>!!(S.b&&S.b.me.perms&&S.b.me.perms.includes('readonly'));
-const RO_VIEW=['invs','stock','outs','att','hr'];
+const RO_VIEW=['invs','stock','outs','exp','att','hr'];
 function myPerms(){const me=S.b.me;if(isRO())return RO_VIEW;if(me.role==='owner')return null;if(me.role==='manager'&&me.perms==null)return MGMT.concat(KITCHEN,CASHIER).map(x=>x[0]);return me.perms||[]}
 const has=k=>{const P=myPerms();return P===null||P.includes(k)};
 function canGo(h){if(isRO())return h===''||RO_VIEW.includes(h);if(h===''||h==='fb'||h==='mynote'||h==='myviol')return true;if(h==='viol')return isOwner()||S.b.me.role==='manager';if(h==='supd')return has('sup');if(h==='hr'||h==='hrp'||h==='voice')return isOwner();if(h==='sopen'||h==='sclose')return has('shift');if(h==='route')return has('route')||has('subs');if(h==='clean')return has('clean');if(h==='mynotes')return isOwner();return has(h)}
-const MGROUPS=[['البضاعة','📦',['invs','stock','outs','po','sup','items']],['المبيعات والفلوس','💰',['report','sales','cash','stats','menu']],['العملاء','🥗',['subs']],['الموظفين','👥',['att','viol','log']],['الإعدادات','⚙️',['admin']]];
+const MGROUPS=[['البضاعة','📦',['invs','stock','outs','po','sup','items']],['المصاريف والفلوس','💰',['exp','report','sales','cash','stats','menu']],['العملاء','🥗',['subs']],['الموظفين','👥',['att','viol','log']],['الإعدادات','⚙️',['admin']]];
 function home(){
   const b=S.b, low=has('stock')?lowItems():[];
   const hr=new Date().getHours(); const hi=hr<12?'صباح الخير':hr<17?'أهلًا':'مساء الخير';
@@ -1223,6 +1223,28 @@ function editDish(d){
   drawL();
 }
 
+// ---------- expenses ----------
+const EXPC=['غاز','نظافة ومنظفات','صيانة','بنزين ومواصلات','تغليف','مياه واتصالات','خامات شراء طارئ','تسويق','أخرى'];
+async function expScreen(){
+  const ro=isRO();let cat='',ph=null;
+  $('#app').innerHTML=`${head('المصاريف',ro?'كل مصروف بفاتورته':'سجّل أي مصروف وصوّر فاتورته')}
+  ${ro?'':`<div class="card"><h2>مصروف جديد</h2><label>البند</label><div class="chips" id="ec">${EXPC.map(x=>`<button class="chip">${x}</button>`).join('')}</div>
+   <label for="ea">المبلغ (ريال)</label><input id="ea" type="number" inputmode="decimal"><label for="en">تفاصيل (اختياري)</label><input id="en" placeholder="مثلًا: 5 أنابيب غاز">
+   <div class="row" style="align-items:center;margin-top:10px"><div id="eph" class="muted" style="flex:1">صورة الفاتورة إجباري</div><button class="btn sm sec" id="ecam" style="flex:0 0 auto;margin:0">📷 صوّر الفاتورة</button></div>
+   <button class="btn" id="esv">سجّل المصروف</button></div>`}
+  <div class="card"><div class="row"><div style="flex:1"><label for="ef">من</label><input id="ef" type="date"></div><div style="flex:1"><label for="et">لحد</label><input id="et" type="date"></div></div></div><div id="el"><div class="muted">جاري التحميل…</div></div>`;
+  const load=async()=>{const R=await T('lc_expenses',{p_from:$('#ef').value||null,p_to:$('#et').value||null}).catch(e=>{toast(e.message,true);return null});if(!R)return;
+    if(!$('#ef').value){$('#ef').value=R.from;$('#et').value=R.to}
+    $('#el').innerHTML=`<div class="card"><div class="muted">إجمالي المصاريف</div><div class="big num">${n2(R.total)} ريال</div>${R.cats.length?`<div class="list" style="margin-top:6px">${R.cats.map(c=>`<div class="li"><div class="t"><b>${esc(c.cat)}</b><small>${c.n} فاتورة</small></div><b class="num">${n2(c.sum)}</b></div>`).join('')}</div>`:''}</div>
+     <div class="card"><h2>الفواتير</h2><div class="list">${R.list.map(e=>`<div class="li"><div class="t"><b>${esc(e.cat)}${e.note?' · '+esc(e.note):''}</b><small>${e.day} ${tm(e.at)} · ${esc(e.by||'')}</small></div><b class="num">${n2(e.amount)}</b>${e.photo?`<button class="btn sm sec" style="margin:0 6px 0 0;flex:0 0 auto" onclick="expPhoto(${e.id})">الفاتورة</button>`:''}</div>`).join('')||'<div class="muted">مفيش مصاريف في الفترة دي</div>'}</div></div>`};
+  $('#ef').onchange=load;$('#et').onchange=load;load();
+  if(ro)return;
+  $('#ec').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;cat=TX(c);$('#ec').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c))};
+  $('#ecam').onclick=async()=>{const img=await snapCam('صوّر فاتورة المصروف كاملة وواضحة','فاتورة مصروف');if(img){ph=img;$('#eph').innerHTML=thumb(img,64);$('#ecam').textContent='📷 إعادة التصوير'}};
+  $('#esv').onclick=()=>act($('#esv'),async()=>{if(!cat)throw new Error('اختار البند');if(!(+$('#ea').value>0))throw new Error('اكتب المبلغ');if(!ph)throw new Error('صوّر الفاتورة');
+    await T('lc_expense_add',{p_category:cat,p_amount:+$('#ea').value,p_note:$('#en').value||null,p_photo:ph});toast('المصروف اتسجل ✓');expScreen()});
+}
+async function expPhoto(id){await act(null,async()=>{const p=await T('lc_expense_photo',{p_id:id});if(p)bigImg(p);else toast('مفيش صورة',true)})}
 // ---------- issued goods (view) ----------
 async function issuedScreen(){
   const today=new Date().toISOString().slice(0,10);const KN={issue:'اتصرف للمطبخ',waste:'هدر',make_out:'دخل في تحضير',return:'مرتجع'};
