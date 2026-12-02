@@ -1326,6 +1326,7 @@ async function subs(tab){
     if(!P.length){box.innerHTML='<div class="alert">ضيف الباقات وأسعارها الأول من تبويب «الباقات».</div>';return}
     box.innerHTML=`<div class="card"><label for="ph">رقم الجوال</label><input id="ph" type="tel" inputmode="tel" placeholder="05xxxxxxxx"><label for="nm">اسم المشترك</label><input id="nm">
     <label for="pk">الباقة</label><select id="pk">${P.map(p=>`<option value="${p.id}" data-price="${p.price}"${S.offerPk===p.id?' selected':''}>${/^عرض/.test(p.name)?'🎁 ':''}${esc(p.name)} · ${p.mpd} وجبة × ${p.days} يوم · ${n0(p.price)} ريال</option>`).join('')}</select>
+    <label for="snk">＋ سناك مع الاشتراك (اختياري)</label><select id="snk"><option value="">من غير سناك</option>${P.filter(p=>/سناك/.test(p.name)).map(p=>`<option value="${p.id}" data-price="${p.price}">${esc(p.name.replace(/^اشتراك\s*/,''))} · ${n0(p.price)} ريال</option>`).join('')}</select><div id="snkn" class="muted"></div>
     <div class="row"><div><label for="pd">المدفوع فعلًا</label><input id="pd" type="number" inputmode="decimal"></div><div><label for="sd">يبدأ من</label><input id="sd" type="date" value="${new Date().toISOString().slice(0,10)}"></div></div>
     <div id="disc" class="muted" style="margin-top:6px"></div>
     <label>طريقة الدفع</label><div class="seg" id="pay">${['كاش','شبكة','تحويل'].map(p=>`<button>${p}</button>`).join('')}</div>
@@ -1335,15 +1336,17 @@ async function subs(tab){
     const dsc=()=>{const o=$('#pk').selectedOptions[0];const lp=+o.dataset.price,pd=+$('#pd').value;$('#disc').textContent=pd?`سعر الباقة ${n0(lp)} · الخصم ${n0(lp-pd)} ريال (${pc((lp-pd)/lp)})`:''};
     const isOffer=()=>/^عرض/.test(($('#pk').selectedOptions[0]||{}).textContent.replace(/^🎁\s*/,''));
     const fee=()=>{const f=DFEE[DAREA];if(!f){$('#dfn').textContent='اختار المنطقة علشان رسوم التوصيل تتحسب';return}const v=isOffer()?f[1]:f[0];$('#df').value=v;$('#dfn').innerHTML=isOffer()?`رسوم توصيل العرض: <s>${f[0]}</s> ← <b>${f[1]} ريال</b> (خصم ${f[0]-f[1]})`:`رسوم التوصيل العادية ${f[0]} ريال`;tot()};
-    const tot=()=>{const t=(+$('#pd').value||0)+(dlv?(+$('#df').value||0):0);$('#dtot').textContent=t?n0(t)+' ريال':'—'};
+    const snkP=()=>{const o=$('#snk').selectedOptions[0];return o&&o.value?+o.dataset.price:0};
+    const tot=()=>{const t=(+$('#pd').value||0)+snkP()+(dlv?(+$('#df').value||0):0);$('#dtot').textContent=t?n0(t)+' ريال':'—';const sp=snkP();$('#snkn').textContent=sp?`السناك ${n0(sp)} ريال بيتسجل مع الاشتراك في نفس اسم العميل · المطلوب من العميل ${n0((+$('#pd').value||0)+sp+(dlv?(+$('#df').value||0):0))} ريال`:''};$('#snk').onchange=()=>tot();
     $('#pk').onchange=()=>{dsc();if(dlv)fee()};$('#pd').oninput=()=>{dsc();tot()};
     if(S.offerPk){const o=$('#pk').selectedOptions[0];if(o){$('#pd').value=o.dataset.price;dsc()}S.offerPk=null}
     if(S.renew){const r=S.renew;S.renew=null;$('#ph').value=r.ph||'';$('#nm').value=r.nm||'';if(r.pid&&$('#pk').querySelector(`option[value="${r.pid}"]`))$('#pk').value=r.pid;const o=$('#pk').selectedOptions[0];if(o){$('#pd').value=o.dataset.price;dsc()}toast(r.snack?'اختار باقة السناك واكتب المدفوع':'التجديد جاهز: راجع الباقة والمبلغ واختار طريقة الدفع')}
     let pay='';$('#pay').onclick=e=>{const b=e.target.closest('button');if(!b)return;pay=TX(b);$('#pay').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
     var dlv=false;$('#dlv').onclick=e=>{const b=e.target.closest('button');if(!b)return;dlv=b.dataset.v==='1';$('#dlv').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#dlf').style.display=dlv?'':'none';if(dlv)fee();tot()};DLB(fee);$('#df').oninput=tot;
-    $('#sv').onclick=()=>act($('#sv'),async()=>{const dp=dlv?DLV():null;if(dp&&!dp.address&&!dp.map)throw new Error('اكتب عنوان التوصيل أو لينك اللوكيشن');if(dp&&!DAREA)throw new Error('اختار منطقة التوصيل');const f=dp?DFEE[DAREA]:null;const r=await T('lc_subscribe',{p:{name:$('#nm').value,phone:$('#ph').value,package:+$('#pk').value,paid:$('#pd').value,start:$('#sd').value,pay,note:$('#nt').value||null,darea:dp?DAREA:null,dfee:dp?$('#df').value:null,dlist:f?f[0]:null}});
+    $('#sv').onclick=()=>act($('#sv'),async()=>{if($('#snk').value&&$('#ph').value.replace(/\D/g,'').length<9)throw new Error('اكتب رقم جوال العميل علشان السناك يتسجل على نفس الاسم');const dp=dlv?DLV():null;if(dp&&!dp.address&&!dp.map)throw new Error('اكتب عنوان التوصيل أو لينك اللوكيشن');if(dp&&!DAREA)throw new Error('اختار منطقة التوصيل');const f=dp?DFEE[DAREA]:null;const r=await T('lc_subscribe',{p:{name:$('#nm').value,phone:$('#ph').value,package:+$('#pk').value,paid:$('#pd').value,start:$('#sd').value,pay,note:$('#nt').value||null,darea:dp?DAREA:null,dfee:dp?$('#df').value:null,dlist:f?f[0]:null}});
       if(dp){const L2=await T('lc_sub_list');const ph=$('#ph').value.replace(/\D/g,'').slice(-9);const a=L2.active.find(x=>(x.phone||'').replace(/\D/g,'').slice(-9)===ph);if(a)await T('lc_sub_delivery_save',{p_subscriber:a.sid,p:{delivery:true,...dp}})}
-      toast(r.renewal?'التجديد اتسجل ✓':'الاشتراك اتسجل ✓');subs('deliver')});
+      if($('#snk').value){await T('lc_subscribe',{p:{name:$('#nm').value,phone:$('#ph').value,package:+$('#snk').value,paid:String(snkP()),start:$('#sd').value,pay,note:'سناك مع الاشتراك',darea:null,dfee:null,dlist:null}})}
+      toast((r.renewal?'التجديد اتسجل ✓':'الاشتراك اتسجل ✓')+($('#snk').value?' + السناك':''));subs('deliver')});
   }
   if(tab==='list'){
     const isSn=a=>/سناك/.test(a.package);const G={};L.active.forEach(a=>{const g=G[a.sid]||(G[a.sid]={sid:a.sid,name:a.name,phone:a.phone,dl:a.dl,subs:[]});g.subs.push(a)});
