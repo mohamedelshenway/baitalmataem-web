@@ -1302,12 +1302,18 @@ async function subs(tab){
   const L=await T('lc_sub_list').catch(e=>{toast(e.message,true);return null});if(!L)return;
   const box=$('#sb');S.subL=L;
   if(tab==='deliver'){
-    box.innerHTML=`<div class="card"><p class="muted" style="margin-top:0">اكتب عدد الوجبات اللي اتسلمت لكل مشترك في الوردية دي، و0 لو ما استلمش.</p><div class="list">${L.active.map(a=>`<div class="li"><div class="t"><b>${esc(a.name)}</b><small>${esc(a.package)} · فاضل <span class="num">${a.remaining}</span> من ${a.total} · لحد ${a.end}${a.status!=='نشط'?' · '+a.status:''}${a.dl&&a.dl.delivery?` · 🚗 ${a.drv?RPILL(a.drv):'لسه'}`:''}</small></div><input data-id="${a.id}" type="number" inputmode="numeric" min="0" style="width:80px;flex:0 0 80px" value="${a.today||''}" placeholder="${a.mpd}" ${a.status!=='نشط'?'disabled':''}></div>`).join('')||'<div class="muted">مفيش اشتراكات نشطة</div>'}</div>
-    ${L.active.length?`<button class="btn sec" id="fill" style="margin-top:0">املا الكل بالعدد اليومي</button><button class="btn" id="sv">حفظ التسليم</button>`:''}</div>`;
-    if(!L.active.length)return;
-    $('#fill').onclick=()=>box.querySelectorAll('input[data-id]:not([disabled])').forEach(x=>{if(x.value==='')x.value=x.placeholder});
-    $('#sv').onclick=()=>act($('#sv'),async()=>{const lines=[...box.querySelectorAll('input[data-id]')].filter(x=>x.value!=='').map(x=>({id:+x.dataset.id,meals:+x.value}));
-      if(!lines.length)throw new Error('اكتب عدد الوجبات');const r=await T('lc_sub_deliver',{p_lines:lines});toast(`اتسجل ✓ ${r.saved} مشترك`);subs('deliver')});
+    const isSn=a=>/سناك/.test(a.package);const G={};L.active.forEach(a=>{const g=G[a.sid]||(G[a.sid]={sid:a.sid,name:a.name,dl:a.dl,drv:a.drv,M:[],N:[]});(isSn(a)?g.N:g.M).push(a);if(a.drv)g.drv=a.drv});
+    const GL=Object.values(G).sort((a,b)=>a.name.localeCompare(b.name,'ar'));S.subG=G;
+    const sm=(A,k)=>A.reduce((x,a)=>x+(+a[k]||0),0),act0=A=>A.filter(a=>a.status==='نشط');
+    const inp=(g,A,k,lbl)=>{if(!A.length)return '';const on=act0(A);const mpd=Math.max(...A.map(a=>a.mpd||0));return `<label style="display:flex;flex-direction:column;align-items:center;font-size:11px;flex:0 0 74px" class="muted">${lbl}<input data-g="${g.sid}" data-k="${k}" type="number" inputmode="numeric" min="0" style="width:70px" value="${sm(A,'today')||''}" placeholder="${mpd}" ${on.length?'':'disabled'}></label>`};
+    box.innerHTML=`<div class="card"><p class="muted" style="margin-top:0">كل مشترك في سطر واحد حتى لو عنده أكتر من اشتراك أو سناك. اكتب عدد الوجبات والسناك اللي اتسلموا في الوردية دي، و0 لو ما استلمش. السيستم بيخصم من الاشتراك الأقدم الأول.</p><div class="list">${GL.map(g=>{const A=g.M.concat(g.N);const end=A.map(a=>a.end).sort()[0];return `<div class="li"><div class="t"><b>${esc(g.name)}</b><small>${g.M.length?`وجبات فاضل <span class="num">${sm(g.M,'remaining')}</span> من ${sm(g.M,'total')}`:''}${g.M.length&&g.N.length?' · ':''}${g.N.length?`سناك فاضل <span class="num">${sm(g.N,'remaining')}</span> من ${sm(g.N,'total')}`:''} · لحد ${end}${A.length>1?` · <span class="pill">${A.length} اشتراكات</span>`:''}${act0(A).length?'':' · موقوف'}${g.dl&&g.dl.delivery?` · 🚗 ${g.drv?RPILL(g.drv):'لسه'}`:''}</small></div><div style="display:flex;gap:4px">${inp(g,g.M,'M','وجبات')}${inp(g,g.N,'N','سناك')}</div></div>`}).join('')||'<div class="muted">مفيش اشتراكات نشطة</div>'}</div>
+    ${GL.length?`<button class="btn sec" id="fill" style="margin-top:0">املا الكل بالعدد اليومي</button><button class="btn" id="sv">حفظ التسليم</button>`:''}</div>`;
+    if(!GL.length)return;
+    $('#fill').onclick=()=>box.querySelectorAll('input[data-g]:not([disabled])').forEach(x=>{if(x.value==='')x.value=x.placeholder});
+    $('#sv').onclick=()=>act($('#sv'),async()=>{const lines=[];
+      box.querySelectorAll('input[data-g]').forEach(x=>{if(x.value==='')return;const g=G[x.dataset.g];const A=act0(x.dataset.k==='M'?g.M:g.N).slice().sort((a,b)=>a.end<b.end?-1:a.end>b.end?1:a.id-b.id);let q=+x.value;
+        if(!A.length)return;A.forEach((a,ix)=>{const cap=(+a.remaining||0)+(+a.today||0);const take=ix===A.length-1?q:Math.min(q,Math.max(cap,0));lines.push({id:a.id,meals:take});q-=take});});
+      if(!lines.length)throw new Error('اكتب عدد الوجبات');const r=await T('lc_sub_deliver',{p_lines:lines});toast(`اتسجل ✓`);subs('deliver')});
   }
   if(tab==='offer'){
     const O=L.packages.filter(p=>/^عرض/.test(p.name));
