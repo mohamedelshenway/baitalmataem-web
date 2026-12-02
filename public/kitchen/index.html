@@ -1332,6 +1332,7 @@ async function subs(tab){
     const tot=()=>{const t=(+$('#pd').value||0)+(dlv?(+$('#df').value||0):0);$('#dtot').textContent=t?n0(t)+' ريال':'—'};
     $('#pk').onchange=()=>{dsc();if(dlv)fee()};$('#pd').oninput=()=>{dsc();tot()};
     if(S.offerPk){const o=$('#pk').selectedOptions[0];if(o){$('#pd').value=o.dataset.price;dsc()}S.offerPk=null}
+    if(S.renew){const r=S.renew;S.renew=null;$('#ph').value=r.ph||'';$('#nm').value=r.nm||'';if(r.pid&&$('#pk').querySelector(`option[value="${r.pid}"]`))$('#pk').value=r.pid;const o=$('#pk').selectedOptions[0];if(o){$('#pd').value=o.dataset.price;dsc()}toast(r.snack?'اختار باقة السناك واكتب المدفوع':'التجديد جاهز: راجع الباقة والمبلغ واختار طريقة الدفع')}
     let pay='';$('#pay').onclick=e=>{const b=e.target.closest('button');if(!b)return;pay=TX(b);$('#pay').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
     var dlv=false;$('#dlv').onclick=e=>{const b=e.target.closest('button');if(!b)return;dlv=b.dataset.v==='1';$('#dlv').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#dlf').style.display=dlv?'':'none';if(dlv)fee();tot()};DLB(fee);$('#df').oninput=tot;
     $('#sv').onclick=()=>act($('#sv'),async()=>{const dp=dlv?DLV():null;if(dp&&!dp.address&&!dp.map)throw new Error('اكتب عنوان التوصيل أو لينك اللوكيشن');if(dp&&!DAREA)throw new Error('اختار منطقة التوصيل');const f=dp?DFEE[DAREA]:null;const r=await T('lc_subscribe',{p:{name:$('#nm').value,phone:$('#ph').value,package:+$('#pk').value,paid:$('#pd').value,start:$('#sd').value,pay,note:$('#nt').value||null,darea:dp?DAREA:null,dfee:dp?$('#df').value:null,dlist:f?f[0]:null}});
@@ -1339,15 +1340,18 @@ async function subs(tab){
       toast(r.renewal?'التجديد اتسجل ✓':'الاشتراك اتسجل ✓');subs('deliver')});
   }
   if(tab==='list'){
-    let q='';const draw=()=>{const R=L.active.filter(a=>!q||a.name.includes(q)||(a.phone||'').includes(q));
-      $('#sl').innerHTML=`<div style="overflow-x:auto"><table class="pl" style="min-width:700px"><tr class="muted"><td>العميل</td><td>نوع الاشتراك</td><td>الدفع</td><td>تاريخ التجديد</td><td>تاريخ الانتهاء</td><td>فاضل</td><td>التوصيل</td></tr>
-      ${R.map(a=>{const dl=Math.round((new Date(a.end)-new Date(new Date().toISOString().slice(0,10)))/864e5);return `<tr><td><b>${esc(a.name)}</b><br><small class="muted" dir="ltr">${esc(a.phone||'')}</small></td><td>${esc(a.package)}</td><td>${esc(a.pay||'—')}</td><td class="num">${a.start}${a.renewal?' <small class="muted">تجديد</small>':''}</td><td class="num" style="color:${dl<=3?'var(--bad)':'inherit'}">${a.end}</td><td class="num">${a.remaining} وجبة${a.status!=='نشط'?' · '+a.status:''}</td><td><button class="btn sm ${a.dl&&a.dl.delivery?'':'sec'}" style="margin:0" onclick="dlEdit(${a.sid})">${a.dl&&a.dl.delivery?'🚗 '+esc(a.dl.slot||'توصيل'):'من الفرع'}</button></td></tr>`}).join('')||'<tr><td colspan="7" class="muted">مفيش مشتركين</td></tr>'}</table></div>`};
-    box.innerHTML=`<div class="card"><input id="q" placeholder="دوّر بالاسم أو الجوال"><p class="muted"><b class="num">${L.active.length}</b> مشترك نشط</p><div id="sl"></div></div>`;
+    const isSn=a=>/سناك/.test(a.package);const G={};L.active.forEach(a=>{const g=G[a.sid]||(G[a.sid]={sid:a.sid,name:a.name,phone:a.phone,dl:a.dl,subs:[]});g.subs.push(a)});
+    let q='';const draw=()=>{const R=Object.values(G).filter(g=>!q||g.name.includes(q)||(g.phone||'').includes(q));
+      const td=new Date().toISOString().slice(0,10);
+      $('#sl').innerHTML=`<div style="overflow-x:auto"><table class="pl" style="min-width:760px"><tr class="muted"><td>العميل</td><td>الاشتراك</td><td>الوجبات (فاضل / من)</td><td>السناك (فاضل / من)</td><td>صالح لحد</td><td>تجديد وإضافة</td><td>التوصيل</td></tr>
+      ${R.map(g=>{const M=g.subs.filter(a=>!isSn(a)),N=g.subs.filter(isSn);const sm=(A,k)=>A.reduce((x,a)=>x+(+a[k]||0),0);const main=M[0]||N[0];const end=g.subs.map(a=>a.end).sort()[0];const dl=Math.round((new Date(end)-new Date(td))/864e5);
+        return `<tr><td><b>${esc(g.name)}</b><br><small class="muted" dir="ltr">${esc(g.phone||'')}</small></td><td>${g.subs.map(a=>esc(a.package)+(a.status!=='نشط'?' · '+a.status:'')).join('<br>')}</td><td class="num">${M.length?`<b>${sm(M,'remaining')}</b> / ${sm(M,'total')}`:'—'}</td><td class="num">${N.length?`<b>${sm(N,'remaining')}</b> / ${sm(N,'total')}`:'—'}</td><td class="num" style="color:${dl<=7?'var(--bad)':'inherit'}">${end}</td><td style="white-space:nowrap"><button class="btn sm" style="margin:0 0 4px" onclick="subRenew('${esc(g.phone||'')}','${esc(g.name).replace(/'/g,'')}',${main.pid||0})">🔁 تجديد</button><br><button class="btn sm sec" style="margin:0" onclick="subRenew('${esc(g.phone||'')}','${esc(g.name).replace(/'/g,'')}',0,1)">＋ سناك</button></td><td><button class="btn sm ${g.dl&&g.dl.delivery?'':'sec'}" style="margin:0" onclick="dlEdit(${g.sid})">${g.dl&&g.dl.delivery?'🚗 '+esc(g.dl.slot||'توصيل'):'من الفرع'}</button></td></tr>`}).join('')||'<tr><td colspan="7" class="muted">مفيش مشتركين</td></tr>'}</table></div>`};
+    box.innerHTML=`<div class="card"><input id="q" placeholder="دوّر بالاسم أو الجوال"><p class="muted"><b class="num">${Object.keys(G).length}</b> مشترك نشط · الاشتراك صالح 3 شهور من تاريخ بدايته</p><div id="sl"></div></div>`;
     $('#q').oninput=()=>{q=$('#q').value.trim();draw()};draw();
   }
   if(tab==='follow'){
     const msg=a=>`أهلًا ${a.name} 🌿\nاشتراكك في لو كالوري (${a.package}) بيخلص يوم ${a.end}.\nجهزنالك عرض خاص لو جددت دلوقتي، تحب أبعتلك التفاصيل؟`;
-    const row=(a,extra)=>`<div class="li"><div class="t"><b>${esc(a.name)}</b><small>${esc(a.package)} · ${extra}</small></div>${a.phone?`<a class="btn sm" href="${wa(a.phone)}?text=${encodeURIComponent(msg(a))}" target="_blank" rel="noopener">اعرض عليه تجديد</a>`:''}</div>`;
+    const row=(a,extra)=>`<div class="li"><div class="t"><b>${esc(a.name)}</b><small>${esc(a.package)} · ${extra}</small></div><button class="btn sm" style="margin:0 0 0 6px;flex:0 0 auto" onclick="subRenew('${esc(a.phone||'')}','${esc(a.name).replace(/'/g,'')}',${a.pid||0})">🔁 تجديد</button>${a.phone?`<a class="btn sm sec" style="flex:0 0 auto" href="${wa(a.phone)}?text=${encodeURIComponent(msg(a))}" target="_blank" rel="noopener">واتساب</a>`:''}</div>`;
     box.innerHTML=`<div class="card"><h2>قرّب يخلص – اعرض عليهم تجديد</h2><p class="muted" style="margin-top:0">الزرار بيفتح واتساب برسالة جاهزة، عدّل العرض قبل ما تبعت.</p><div class="list">${L.expiring.map(a=>row(a,`فاضل ${a.remaining} وجبة · بيخلص ${a.end}${a.days_left!=null?` (بعد ${a.days_left} يوم)`:''}${a.pay?' · '+esc(a.pay):''}`)).join('')||'<div class="muted">مفيش</div>'}</div></div>
     <div class="card"><h2>خلص وما جددش (آخر 30 يوم)</h2><div class="list">${L.ended.map(a=>row(a,`خلص ${a.end}`)).join('')||'<div class="muted">مفيش</div>'}</div></div>
     <div class="card"><h2>إيقاف مؤقت / إلغاء</h2><div class="list">${L.active.map(a=>`<div class="li"><div class="t"><b>${esc(a.name)}</b><small>${esc(a.package)} · ${a.status}</small></div>${a.status==='نشط'?`<button class="btn sm sec" onclick="subStatus(${a.id},'موقوف')">إيقاف</button>`:`<button class="btn sm" onclick="subResume(${a.id})">تشغيل</button>`}</div>`).join('')||'<div class="muted">مفيش</div>'}</div></div>`;
@@ -1360,6 +1364,7 @@ async function subs(tab){
     $('#ap').onclick=()=>act($('#ap'),async()=>{await T('lc_save_package',{p_id:null,p_name:$('#pn').value,p_mpd:+$('#pm').value||null,p_days:+$('#pdy').value||null,p_price:$('#pp').value===''?null:+$('#pp').value});toast('الباقة اتضافت ✓');subs('pk')});
   }
 }
+function subRenew(ph,nm,pid,snack){let p=pid;if(snack&&S.subL){const sp=S.subL.packages.find(x=>/سناك/.test(x.name));p=sp?sp.id:0}S.renew={ph,nm,pid:p,snack:!!snack};subs('new')}
 // ---------- owner notes file ----------
 async function myNotesScreen(tab){
   tab=tab||S.mnTab||'staff';S.mnTab=tab;
